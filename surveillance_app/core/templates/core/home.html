@@ -1,0 +1,343 @@
+{% extends 'core/base.html' %}
+{% block title %}SurveillanceAI — Intelligent Video Analysis{% endblock %}
+
+{% block extra_head %}
+<style>
+.hero {
+  min-height: 75vh;
+  display: flex;
+  align-items: center;
+  position: relative;
+  overflow: hidden;
+  padding: 4rem 0;
+}
+.hero-bg {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 60% 50% at 70% 50%, rgba(0,120,200,0.08) 0%, transparent 70%),
+              radial-gradient(ellipse 30% 40% at 20% 30%, rgba(0,200,100,0.04) 0%, transparent 60%);
+}
+.hero-content { position: relative; z-index: 1; max-width: 680px; }
+.hero-tag {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  color: var(--accent2);
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  margin-bottom: 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.hero-tag::before { content:''; display:block; width:40px; height:1px; background:var(--accent2); }
+.hero-title {
+  font-family: var(--display);
+  font-size: clamp(2.2rem, 5vw, 4rem);
+  font-weight: 900;
+  line-height: 1.0;
+  margin-bottom: 1.5rem;
+  color: var(--text-bright);
+}
+.hero-title .hl { color: var(--accent); text-shadow: var(--glow); display: block; }
+.hero-desc {
+  font-size: 1.05rem;
+  line-height: 1.7;
+  color: var(--text-dim);
+  margin-bottom: 2.5rem;
+  max-width: 520px;
+}
+.hero-actions { display: flex; gap: 1rem; flex-wrap: wrap; }
+.btn-lg { padding: 1rem 2rem; font-size: 0.82rem; }
+
+.stats-bar {
+  margin-top: 4rem;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+.stat-item {
+  padding: 2rem;
+  border-right: 1px solid var(--border);
+  text-align: center;
+}
+.stat-item:last-child { border-right: none; }
+.stat-num {
+  font-family: var(--display);
+  font-size: 2.2rem;
+  font-weight: 900;
+  color: var(--accent);
+  text-shadow: var(--glow);
+  line-height: 1;
+  margin-bottom: 0.5rem;
+}
+.stat-label {
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  color: var(--text-dim);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+.flow { margin-top: 4rem; }
+.flow-steps { display: flex; gap: 0; margin-top: 1.5rem; overflow-x: auto; }
+.flow-step {
+  flex: 1;
+  min-width: 160px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  padding: 1.5rem 1rem;
+  position: relative;
+  text-align: center;
+}
+.flow-step:not(:last-child)::after {
+  content: '▶';
+  position: absolute;
+  right: -10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--accent);
+  font-size: 0.75rem;
+  z-index: 2;
+  background: var(--bg);
+  padding: 0 2px;
+}
+.step-num {
+  font-family: var(--display);
+  font-size: 1.8rem;
+  font-weight: 900;
+  color: rgba(0,200,255,0.12);
+  line-height: 1;
+  margin-bottom: 0.4rem;
+}
+.step-title {
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  color: var(--accent);
+  letter-spacing: 1px;
+  margin-bottom: 0.4rem;
+  text-transform: uppercase;
+}
+.step-desc { font-size: 0.78rem; color: var(--text-dim); line-height: 1.5; }
+
+.features { margin-top: 4rem; }
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1px;
+  border: 1px solid var(--border);
+  margin-top: 1.5rem;
+}
+.feature-item {
+  background: var(--panel);
+  padding: 1.75rem;
+  transition: background 0.2s;
+}
+.feature-item:hover { background: var(--panel2); }
+.feature-icon { font-size: 1.8rem; margin-bottom: 0.75rem; }
+.feature-title {
+  font-family: var(--display);
+  font-size: 0.72rem;
+  color: var(--accent);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin-bottom: 0.6rem;
+}
+.feature-desc { font-size: 0.85rem; line-height: 1.6; color: var(--text-dim); }
+.feature-tag { margin-top: 0.75rem; }
+
+.jobs-section { margin-top: 4rem; }
+.jobs-table { width: 100%; border-collapse: collapse; }
+.jobs-table th {
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  color: var(--text-dim);
+  letter-spacing: 2px;
+  text-align: left;
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--border);
+  text-transform: uppercase;
+}
+.jobs-table td {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: var(--text);
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid rgba(26,58,92,0.4);
+}
+.jobs-table tr:hover td { background: rgba(0,200,255,0.02); }
+.jobs-table a { color: var(--accent); text-decoration: none; }
+.jobs-table a:hover { text-decoration: underline; }
+
+@media (max-width:768px) {
+  .stats-bar { grid-template-columns: 1fr 1fr; }
+  .flow-steps { flex-direction: column; }
+  .flow-step:not(:last-child)::after { content:'▼'; right:50%; bottom:-10px; top:auto; transform:translateX(50%); }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="hero-bg"></div>
+  <div class="hero-content">
+    <div class="hero-tag">Advanced AI Surveillance System</div>
+    <h1 class="hero-title">
+      Intelligent
+      <span class="hl">Multi-Video</span>
+      Surveillance
+    </h1>
+    <p class="hero-desc">
+      Upload 2-3 surveillance videos. Our AI pipeline detects smoking individuals,
+      tracks them across cameras via Re-ID, identifies nearby vehicles, and reads license plates.
+    </p>
+    <div class="hero-actions">
+      <a href="/predict/" class="btn btn-primary btn-lg">&#9654; START ANALYSIS</a>
+      <a href="/history/" class="btn btn-success btn-lg">VIEW HISTORY</a>
+    </div>
+  </div>
+</section>
+
+<div class="stats-bar">
+  <div class="stat-item">
+    <div class="stat-num">{{ stats.total_jobs }}</div>
+    <div class="stat-label">Total Jobs</div>
+  </div>
+  <div class="stat-item">
+    <div class="stat-num">{{ stats.completed }}</div>
+    <div class="stat-label">Completed</div>
+  </div>
+  <div class="stat-item">
+    <div class="stat-num">{{ stats.processing }}</div>
+    <div class="stat-label">In Progress</div>
+  </div>
+  <div class="stat-item">
+    <div class="stat-num">YOLOv8</div>
+    <div class="stat-label">Detection Engine</div>
+  </div>
+</div>
+
+<section class="flow">
+  <div class="section-header">
+    <h1>PIPELINE FLOW</h1>
+    <div class="sh-line"></div>
+    <span class="sh-tag">HOW IT WORKS</span>
+  </div>
+  <div class="flow-steps">
+    <div class="flow-step">
+      <div class="step-num">01</div>
+      <div class="step-title">Upload Videos</div>
+      <div class="step-desc">Upload 2-3 surveillance video files (MP4/AVI)</div>
+    </div>
+    <div class="flow-step">
+      <div class="step-num">02</div>
+      <div class="step-title">Video 1 Analysis</div>
+      <div class="step-desc">YOLOv8 detects persons, smoking CNN classifies behavior</div>
+    </div>
+    <div class="flow-step">
+      <div class="step-num">03</div>
+      <div class="step-title">Car Proximity</div>
+      <div class="step-desc">Detect target car near smoking person, assign IDs</div>
+    </div>
+    <div class="flow-step">
+      <div class="step-num">04</div>
+      <div class="step-title">Cross-Cam Re-ID</div>
+      <div class="step-desc">OSNet tracks vehicle and person to Video 2/3</div>
+    </div>
+    <div class="flow-step">
+      <div class="step-num">05</div>
+      <div class="step-title">Plate Reading</div>
+      <div class="step-desc">YOLO plate detector + OCR extracts plate numbers</div>
+    </div>
+    <div class="flow-step">
+      <div class="step-num">06</div>
+      <div class="step-title">Results</div>
+      <div class="step-desc">Annotated videos + full detection report</div>
+    </div>
+  </div>
+</section>
+
+<section class="features">
+  <div class="section-header">
+    <h1>CAPABILITIES</h1>
+    <div class="sh-line"></div>
+    <span class="sh-tag">FEATURE MODULES</span>
+  </div>
+  <div class="feature-grid">
+    <div class="feature-item">
+      <div class="feature-icon">&#128269;</div>
+      <div class="feature-title">Smoking Detection</div>
+      <div class="feature-desc">Custom H5 CNN model classifies smoking vs non-smoking persons from video crops in real-time.</div>
+      <div class="feature-tag"><span class="badge badge-info">TensorFlow/Keras</span></div>
+    </div>
+    <div class="feature-item">
+      <div class="feature-icon">&#128663;</div>
+      <div class="feature-title">Vehicle Detection</div>
+      <div class="feature-desc">YOLOv8 detects cars, buses, motorcycles and trucks. Proximity analysis links persons to nearby vehicles.</div>
+      <div class="feature-tag"><span class="badge badge-info">YOLOv8n</span></div>
+    </div>
+    <div class="feature-item">
+      <div class="feature-icon">&#127919;</div>
+      <div class="feature-title">Cross-Camera Re-ID</div>
+      <div class="feature-desc">OSNet/ResNet50 extracts appearance embeddings + color histograms for fused vehicle/person re-identification.</div>
+      <div class="feature-tag"><span class="badge badge-warn">torchreid</span></div>
+    </div>
+    <div class="feature-item">
+      <div class="feature-icon">&#128290;</div>
+      <div class="feature-title">License Plate OCR</div>
+      <div class="feature-desc">Custom YOLO plate detector crops license plates. EasyOCR/Tesseract extracts plate number text.</div>
+      <div class="feature-tag"><span class="badge badge-success">OCR Engine</span></div>
+    </div>
+    <div class="feature-item">
+      <div class="feature-icon">&#128249;</div>
+      <div class="feature-title">Annotated Output</div>
+      <div class="feature-desc">All output videos annotated with bounding boxes, IDs, smoking labels, plate numbers and HUD overlays.</div>
+      <div class="feature-tag"><span class="badge badge-dim">OpenCV</span></div>
+    </div>
+    <div class="feature-item">
+      <div class="feature-icon">&#128202;</div>
+      <div class="feature-title">Analysis Report</div>
+      <div class="feature-desc">Full report with frame-by-frame events, detection counts, plate numbers and Re-ID match scores.</div>
+      <div class="feature-tag"><span class="badge badge-dim">JSON Export</span></div>
+    </div>
+  </div>
+</section>
+
+{% if recent_jobs %}
+<section class="jobs-section">
+  <div class="section-header">
+    <h1>RECENT ANALYSES</h1>
+    <div class="sh-line"></div>
+    <a href="/history/" class="sh-tag" style="color:var(--accent); text-decoration:none;">VIEW ALL &rarr;</a>
+  </div>
+  <div class="card" style="padding:0; overflow:hidden;">
+    <div class="corner-tl"></div><div class="corner-tr"></div>
+    <div class="corner-bl"></div><div class="corner-br"></div>
+    <table class="jobs-table">
+      <thead>
+        <tr>
+          <th>JOB ID</th><th>DATE</th><th>STATUS</th><th>SMOKING</th><th>PLATES</th><th>ACTION</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for job in recent_jobs %}
+        {% with r=job.get_results %}
+        <tr>
+          <td>#{{ job.id }}</td>
+          <td>{{ job.created_at|date:"M d, H:i" }}</td>
+          <td><span class="badge badge-success">DONE</span></td>
+          <td>
+            {% if r.smoking_detected %}<span class="badge badge-danger">YES</span>
+            {% else %}<span class="badge badge-dim">NO</span>{% endif %}
+          </td>
+          <td>{{ r.license_plates|length }} found</td>
+          <td><a href="/results/{{ job.id }}/">VIEW &rarr;</a></td>
+        </tr>
+        {% endwith %}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}SurveillanceAI{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;400;500;600;700&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #030508;
+  --bg2: #080d14;
+  --panel: #0c1520;
+  --panel2: #0f1d2c;
+  --border: #1a3a5c;
+  --border-glow: #0a7acc;
+  --accent: #00c8ff;
+  --accent2: #00ff88;
+  --accent3: #ff4444;
+  --accent4: #ffbb00;
+  --text: #c8e0f4;
+  --text-dim: #4a7a9b;
+  --text-bright: #e8f4ff;
+  --mono: 'Share Tech Mono', monospace;
+  --body: 'Rajdhani', sans-serif;
+  --display: 'Orbitron', sans-serif;
+  --glow: 0 0 20px rgba(0,200,255,0.3);
+  --glow-strong: 0 0 40px rgba(0,200,255,0.5);
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 16px; scroll-behavior: smooth; }
+body {
+  font-family: var(--body);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+}
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,200,255,0.012) 2px, rgba(0,200,255,0.012) 4px);
+  pointer-events: none;
+  z-index: 9999;
+}
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: linear-gradient(rgba(0,120,200,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(0,120,200,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+nav {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  background: rgba(3,5,8,0.96);
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(12px);
+  padding: 0 2rem;
+}
+.nav-inner {
+  max-width: 1400px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  height: 60px;
+}
+.nav-logo {
+  font-family: var(--display);
+  font-size: 0.95rem;
+  font-weight: 900;
+  color: var(--accent);
+  text-decoration: none;
+  letter-spacing: 3px;
+  text-shadow: var(--glow);
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.logo-hex {
+  width: 26px;
+  height: 26px;
+  background: var(--accent);
+  clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+}
+.nav-links { display: flex; gap: 0.25rem; margin-left: auto; }
+.nav-links a {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: var(--text-dim);
+  text-decoration: none;
+  padding: 0.4rem 1rem;
+  border: 1px solid transparent;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  transition: all 0.2s;
+}
+.nav-links a:hover, .nav-links a.active {
+  color: var(--accent);
+  border-color: var(--border-glow);
+  background: rgba(0,200,255,0.05);
+}
+.nav-status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  color: var(--accent2);
+  letter-spacing: 1px;
+}
+.status-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--accent2);
+  animation: blink 2s ease-in-out infinite;
+}
+@keyframes blink {
+  0%,100% { opacity:1; box-shadow: 0 0 6px var(--accent2); }
+  50% { opacity:0.3; box-shadow: none; }
+}
+main {
+  position: relative;
+  z-index: 1;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 2rem;
+}
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  padding: 1.5rem;
+  position: relative;
+}
+.card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0;
+  width: 3px; height: 40px;
+  background: var(--accent);
+}
+.card-title {
+  font-family: var(--display);
+  font-size: 0.72rem;
+  color: var(--accent);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  margin-bottom: 1rem;
+}
+.btn {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  padding: 0.75rem 1.5rem;
+  border: 1px solid;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  transition: all 0.2s;
+  background: transparent;
+}
+.btn-primary { border-color: var(--accent); color: var(--accent); }
+.btn-primary:hover { background: var(--accent); color: var(--bg); box-shadow: var(--glow-strong); }
+.btn-success { border-color: var(--accent2); color: var(--accent2); }
+.btn-success:hover { background: var(--accent2); color: var(--bg); }
+.btn-danger { border-color: var(--accent3); color: var(--accent3); }
+.badge {
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  letter-spacing: 1px;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid;
+  display: inline-block;
+}
+.badge-success { border-color: var(--accent2); color: var(--accent2); background: rgba(0,255,136,0.08); }
+.badge-danger  { border-color: var(--accent3); color: var(--accent3); background: rgba(255,68,68,0.08); }
+.badge-info    { border-color: var(--accent); color: var(--accent); background: rgba(0,200,255,0.08); }
+.badge-warn    { border-color: var(--accent4); color: var(--accent4); background: rgba(255,187,0,0.08); }
+.badge-dim     { border-color: var(--border); color: var(--text-dim); }
+.section-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+.section-header h1 {
+  font-family: var(--display);
+  font-size: 1.5rem;
+  color: var(--text-bright);
+  letter-spacing: 2px;
+  white-space: nowrap;
+}
+.sh-line { flex: 1; height: 1px; background: linear-gradient(90deg, var(--border-glow), transparent); }
+.sh-tag { font-family: var(--mono); font-size: 0.62rem; color: var(--text-dim); letter-spacing: 2px; white-space: nowrap; }
+.alert { padding: 1rem 1.25rem; border-left: 3px solid; font-family: var(--mono); font-size: 0.78rem; margin-bottom: 1rem; }
+.alert-error { border-color: var(--accent3); background: rgba(255,68,68,0.05); color: var(--accent3); }
+.alert-info  { border-color: var(--accent); background: rgba(0,200,255,0.05); color: var(--accent); }
+.alert-success { border-color: var(--accent2); background: rgba(0,255,136,0.05); color: var(--accent2); }
+.corner-tl, .corner-tr, .corner-bl, .corner-br { position: absolute; width: 12px; height: 12px; }
+.corner-tl { top:-1px; left:-1px; border-top:2px solid var(--accent); border-left:2px solid var(--accent); }
+.corner-tr { top:-1px; right:-1px; border-top:2px solid var(--accent); border-right:2px solid var(--accent); }
+.corner-bl { bottom:-1px; left:-1px; border-bottom:2px solid var(--accent); border-left:2px solid var(--accent); }
+.corner-br { bottom:-1px; right:-1px; border-bottom:2px solid var(--accent); border-right:2px solid var(--accent); }
+.text-accent { color: var(--accent); }
+.text-green  { color: var(--accent2); }
+.text-red    { color: var(--accent3); }
+.text-yellow { color: var(--accent4); }
+.text-dim    { color: var(--text-dim); }
+.font-mono   { font-family: var(--mono); }
+.mt-1 { margin-top: 0.5rem; }
+.mt-2 { margin-top: 1rem; }
+.mt-3 { margin-top: 1.5rem; }
+.mt-4 { margin-top: 2rem; }
+.mb-2 { margin-bottom: 1rem; }
+@media (max-width:768px) { main { padding: 1rem; } }
+</style>
+{% block extra_head %}{% endblock %}
+</head>
+<body>
+<nav>
+  <div class="nav-inner">
+    <a href="/" class="nav-logo">
+      <div class="logo-hex"></div>
+      SURV.AI
+    </a>
+    <div class="nav-links">
+      <a href="/" {% if request.resolver_match.url_name == 'home' %}class="active"{% endif %}>HOME</a>
+      <a href="/predict/" {% if request.resolver_match.url_name == 'predict' %}class="active"{% endif %}>ANALYZE</a>
+      <a href="/history/" {% if request.resolver_match.url_name == 'history' %}class="active"{% endif %}>HISTORY</a>
+    </div>
+    <div class="nav-status">
+      <div class="status-dot"></div>
+      SYSTEM ONLINE
+    </div>
+  </div>
+</nav>
+<main>
+{% block content %}{% endblock %}
+</main>
+<script>{% block extra_js %}{% endblock %}</script>
+</body>
+</html>

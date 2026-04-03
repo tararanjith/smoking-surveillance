@@ -1,0 +1,447 @@
+{% extends 'core/base.html' %}
+{% block title %}History — SurveillanceAI{% endblock %}
+
+{% block extra_head %}
+<style>
+.history-layout { display:flex; flex-direction:column; gap:2rem; }
+
+/* ── Job card ─────────────────────────────────────────── */
+.job-card {
+  background:var(--panel); border:1px solid var(--border);
+  position:relative; overflow:hidden; transition:border-color .2s;
+}
+.job-card:hover { border-color:var(--border-glow); }
+.job-card::before {
+  content:''; position:absolute; top:0; left:0; width:3px; height:100%;
+}
+.job-card.s-completed::before { background:var(--accent2); }
+.job-card.s-failed::before    { background:var(--accent3); }
+.job-card.s-processing::before{ background:var(--accent4); animation:blink 1s infinite; }
+.job-card.s-pending::before   { background:var(--text-dim); }
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:.25;}}
+
+/* header */
+.jc-header {
+  display:flex; align-items:center; gap:1rem;
+  padding:.9rem 1.25rem; border-bottom:1px solid var(--border);
+  cursor:pointer; user-select:none;
+}
+.jc-id   { font-family:var(--display); font-size:.85rem; color:var(--accent); letter-spacing:2px; min-width:60px; }
+.jc-date { font-family:var(--mono); font-size:.65rem; color:var(--text-dim); letter-spacing:1px; }
+.jc-pills{ display:flex; gap:.5rem; flex-wrap:wrap; margin-left:auto; }
+.jc-expand{ font-family:var(--mono); font-size:.7rem; color:var(--text-dim); margin-left:.5rem; transition:transform .2s; }
+.jc-expand.open{ transform:rotate(180deg); }
+
+/* ── Mini step strip ──────────────────────────────────── */
+.step-mini {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+}
+.sm-step {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  padding: .55rem .85rem;
+  border-right: 1px solid var(--border);
+  font-family: var(--mono);
+  font-size: .6rem;
+  letter-spacing: 1px;
+}
+.sm-step:last-child { border-right: none; }
+.sm-step.done    { color: var(--accent2); background: rgba(0,255,136,.03); }
+.sm-step.active  { color: #ffbb00;        background: rgba(255,187,0,.04); }
+.sm-step.waiting { color: var(--text-dim); background: transparent; opacity: .5; }
+.sm-dot {
+  width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
+}
+.sm-step.done   .sm-dot { background: var(--accent2); }
+.sm-step.active .sm-dot { background: #ffbb00; animation: blink 1s infinite; }
+.sm-step.waiting .sm-dot { background: var(--border); }
+
+/* metrics */
+.jc-metrics { display:flex; border-bottom:1px solid var(--border); }
+.jc-metric  {
+  flex:1; padding:.75rem 1rem; border-right:1px solid var(--border); text-align:center;
+}
+.jc-metric:last-child{ border-right:none; }
+.jc-metric-val{font-family:var(--display);font-size:1.3rem;font-weight:900;line-height:1;margin-bottom:.2rem;}
+.jc-metric-lbl{font-family:var(--mono);font-size:.55rem;color:var(--text-dim);letter-spacing:1.5px;text-transform:uppercase;}
+
+/* body */
+.jc-body { display:none; padding:1.25rem; }
+.jc-body.open { display:block; }
+
+/* ── Plate gallery ─────────────────────────────────────── */
+.plate-gallery-title{
+  font-family:var(--display); font-size:.65rem; color:var(--accent);
+  letter-spacing:3px; text-transform:uppercase;
+  margin-bottom:.85rem; display:flex; align-items:center; gap:.75rem;
+}
+.plate-gallery-title::after{content:'';flex:1;height:1px;background:var(--border);}
+.plate-grid{
+  display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr));
+  gap:.85rem; margin-bottom:1.5rem;
+}
+.plate-tile{
+  background:var(--bg2); border:1px solid var(--border); overflow:hidden;
+  position:relative; transition:border-color .2s,transform .2s; cursor:pointer;
+}
+.plate-tile:hover{border-color:var(--accent4);transform:scale(1.03);}
+.plate-tile img{width:100%;display:block;background:#000;min-height:60px;object-fit:cover;}
+.plate-tile-footer{
+  padding:.35rem .5rem; display:flex; align-items:center;
+  justify-content:space-between; border-top:1px solid var(--border);
+}
+.plate-tile-frame{font-family:var(--mono);font-size:.55rem;color:var(--text-dim);letter-spacing:1px;}
+.plate-tile-conf {font-family:var(--mono);font-size:.55rem;color:var(--accent4);}
+.plate-v001-dot{
+  position:absolute;top:4px;right:4px;
+  width:8px;height:8px;border-radius:50%;
+  background:var(--accent3);box-shadow:0 0 6px var(--accent3);
+}
+.no-plates{
+  font-family:var(--mono);font-size:.7rem;color:var(--text-dim);
+  padding:1rem;border:1px dashed var(--border);text-align:center;margin-bottom:1rem;
+}
+
+/* mini tables */
+.mini-table{width:100%;border-collapse:collapse;margin-top:.5rem;}
+.mini-table th{font-family:var(--mono);font-size:.58rem;color:var(--text-dim);
+  letter-spacing:1.5px;padding:.4rem .75rem;border-bottom:1px solid var(--border);
+  text-align:left;text-transform:uppercase;}
+.mini-table td{font-family:var(--mono);font-size:.65rem;color:var(--text);
+  padding:.5rem .75rem;border-bottom:1px solid rgba(26,58,92,.25);}
+
+/* lightbox */
+.lightbox{
+  display:none;position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:10000;
+  align-items:center;justify-content:center;flex-direction:column;gap:1rem;
+}
+.lightbox.open{display:flex;}
+.lightbox img{max-width:90vw;max-height:80vh;image-rendering:pixelated;border:2px solid var(--accent4);}
+.lightbox-label{font-family:var(--mono);font-size:.75rem;color:var(--accent4);letter-spacing:2px;}
+.lightbox-close{
+  position:absolute;top:1.5rem;right:2rem;font-family:var(--mono);
+  font-size:1.2rem;color:var(--text-dim);cursor:pointer;background:none;border:none;
+}
+
+/* actions */
+.jc-actions{
+  display:flex;gap:.75rem;flex-wrap:wrap;
+  padding:.85rem 1.25rem;border-top:1px solid var(--border);
+  background:rgba(0,0,0,.15);
+}
+
+/* empty */
+.empty-state{text-align:center;padding:5rem 2rem;}
+.empty-icon{font-size:3rem;opacity:.3;margin-bottom:1rem;}
+.empty-title{font-family:var(--display);font-size:1rem;color:var(--text-dim);letter-spacing:3px;}
+
+@media(max-width:600px){
+  .jc-metrics{flex-wrap:wrap;}
+  .jc-metric{flex:1 1 50%;}
+  .plate-grid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr));}
+  .step-mini{flex-wrap:wrap;}
+  .sm-step{flex:1 1 50%;}
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="section-header">
+  <h1>ANALYSIS HISTORY</h1>
+  <div class="sh-line"></div>
+  <a href="/predict/" class="btn btn-primary"
+     style="font-size:.62rem;padding:.45rem .9rem;">+ NEW ANALYSIS</a>
+</div>
+
+{% if jobs %}
+<div class="history-layout">
+  {% for job in jobs %}
+  {% with r=job.get_results %}
+
+  <div class="job-card s-{{ job.status }}" id="job-{{ job.id }}">
+
+    <!-- Header -->
+    <div class="jc-header" onclick="toggleJob({{ job.id }})">
+      <div class="jc-id">#{{ job.id }}</div>
+      <div class="jc-date">{{ job.created_at|date:"M d Y  H:i" }}</div>
+      <div class="jc-pills">
+        {% if job.status == 'completed' %}
+          <span class="badge badge-success">DONE</span>
+        {% elif job.status == 'processing' %}
+          <span class="badge badge-warn">{{ job.progress }}%</span>
+        {% elif job.status == 'failed' %}
+          <span class="badge badge-danger">FAILED</span>
+        {% else %}
+          <span class="badge badge-dim">PENDING</span>
+        {% endif %}
+        {% if r.smoking_detected %}<span class="badge badge-danger">SMOKING</span>{% endif %}
+        {% if r.license_plates   %}<span class="badge badge-warn">{{ r.license_plates|length }} PLATES</span>{% endif %}
+        {% if r.target_car_id   %}<span class="badge badge-info">{{ r.target_car_id }}</span>{% endif %}
+      </div>
+      <span class="jc-expand" id="exp-{{ job.id }}">&#9660;</span>
+    </div>
+
+    <!-- Mini step strip -->
+    <div class="step-mini">
+      <div class="sm-step {% if r.step1_completed %}done{% elif job.status == 'processing' %}active{% else %}waiting{% endif %}">
+        <div class="sm-dot"></div>
+        <span>
+          {% if r.step1_completed %}
+            STEP 1 ✓ {{ r.smoking_person_id }}
+          {% elif job.status == 'processing' %}
+            STEP 1 SCANNING…
+          {% else %}
+            STEP 1 PENDING
+          {% endif %}
+        </span>
+      </div>
+      <div class="sm-step {% if r.step2_completed %}done{% elif r.step1_completed and not r.step2_completed and job.status == 'processing' %}active{% else %}waiting{% endif %}">
+        <div class="sm-dot"></div>
+        <span>
+          {% if r.step2_completed %}STEP 2 ✓ TRACKED
+          {% elif r.step1_completed and job.status == 'processing' %}STEP 2 TRACKING…
+          {% else %}STEP 2 PENDING{% endif %}
+        </span>
+      </div>
+      <div class="sm-step {% if r.step3_completed %}done{% elif r.step2_completed and not r.step3_completed and job.status == 'processing' %}active{% else %}waiting{% endif %}">
+        <div class="sm-dot"></div>
+        <span>
+          {% if r.step3_completed %}STEP 3 ✓ {{ r.target_car_id }}
+          {% elif r.step2_completed and job.status == 'processing' %}STEP 3 LOCKING…
+          {% else %}STEP 3 PENDING{% endif %}
+        </span>
+      </div>
+      <div class="sm-step {% if r.step4_completed %}done{% elif r.step3_completed and not r.step4_completed and job.status == 'processing' %}active{% else %}waiting{% endif %}">
+        <div class="sm-dot"></div>
+        <span>
+          {% if r.step4_completed %}STEP 4 ✓ {{ r.license_plates|length }} PLATES
+          {% elif r.step3_completed and job.status == 'processing' %}STEP 4 PLATES…
+          {% else %}STEP 4 PENDING{% endif %}
+        </span>
+      </div>
+    </div>
+
+    <!-- Metric strip -->
+    <div class="jc-metrics">
+      <div class="jc-metric">
+        <div class="jc-metric-val"
+             style="color:{% if r.smoking_detected %}var(--accent3){% else %}var(--accent2){% endif %}">
+          {% if r.smoking_detected %}YES{% else %}NO{% endif %}
+        </div>
+        <div class="jc-metric-lbl">Smoker</div>
+      </div>
+      <div class="jc-metric">
+        <div class="jc-metric-val" style="color:var(--accent)">
+          {{ r.target_car_id|default:"—" }}
+        </div>
+        <div class="jc-metric-lbl">Target Car</div>
+      </div>
+      <div class="jc-metric">
+        <div class="jc-metric-val" style="color:var(--accent4)">
+          {{ r.license_plates|length }}
+        </div>
+        <div class="jc-metric-lbl">Plates</div>
+      </div>
+      <div class="jc-metric">
+        <div class="jc-metric-val" style="color:var(--accent2)">
+          {{ r.person_car_events|length }}
+        </div>
+        <div class="jc-metric-lbl">Prox Events</div>
+      </div>
+    </div>
+
+    <!-- Expandable body -->
+    <div class="jc-body" id="body-{{ job.id }}">
+
+      <!-- PLATE GALLERY -->
+      <div class="plate-gallery-title">
+        LICENSE PLATE IMAGES — V-001 ONLY
+        <span class="badge badge-warn">{{ r.license_plates|length }} detected</span>
+      </div>
+
+      {% if r.license_plates %}
+      <div class="plate-grid">
+        {% for pl in r.license_plates %}
+        <div class="plate-tile"
+             onclick="openLightbox({{ forloop.counter0 }}, '{{ job.id }}',
+                      'Frame {{ pl.frame }} | Conf {{ pl.conf }}',
+                      '{{ pl.img_b64|default:'' }}')">
+          <div class="plate-v001-dot" title="V-001 Target Plate"></div>
+          {% if pl.img_b64 %}
+          <img src="data:image/jpeg;base64,{{ pl.img_b64 }}"
+               alt="Plate {{ forloop.counter }}" loading="lazy">
+          {% else %}
+          <img src="/plate/{{ job.id }}/{{ forloop.counter0 }}/"
+               alt="Plate {{ forloop.counter }}" loading="lazy"
+               onerror="this.style.display='none';
+                        this.nextElementSibling.style.display='flex';">
+          <div style="display:none;width:100%;height:60px;align-items:center;
+                      justify-content:center;font-size:1.5rem;background:rgba(255,187,0,.06);">🔢</div>
+          {% endif %}
+          <div class="plate-tile-footer">
+            <span class="plate-tile-frame">F:{{ pl.frame }}</span>
+            <span class="plate-tile-conf">{{ pl.conf }}</span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      <div style="font-family:var(--mono);font-size:.62rem;color:var(--text-dim);margin-bottom:1.25rem;">
+        <span style="color:var(--accent3)">●</span>
+        All plates are from <strong>V-001 only</strong> · Click to enlarge
+      </div>
+      {% else %}
+      <div class="no-plates">
+        No plates detected.
+        {% if not r.step3_completed %}
+        Pipeline did not reach Step 4 (car not locked).
+        {% else %}
+        Ensure <code>license_plate_detector.pt</code> is present.
+        {% endif %}
+      </div>
+      {% endif %}
+
+      <!-- PROXIMITY EVENTS -->
+      {% if r.person_car_events %}
+      <div class="plate-gallery-title" style="margin-top:.5rem;">
+        PERSON → CAR PROXIMITY EVENTS
+      </div>
+      <table class="mini-table">
+        <thead><tr><th>Frame</th><th>Distance (px)</th><th>Event</th></tr></thead>
+        <tbody>
+          {% for ev in r.person_car_events|slice:":15" %}
+          <tr>
+            <td>{{ ev.frame }}</td>
+            <td>{{ ev.distance }}</td>
+            <td><span class="badge badge-danger">P-001 NEAR VEHICLE</span></td>
+          </tr>
+          {% endfor %}
+          {% if r.person_car_events|length > 15 %}
+          <tr>
+            <td colspan="3" style="color:var(--text-dim);font-size:.6rem;">
+              … {{ r.person_car_events|length|add:"-15" }} more
+            </td>
+          </tr>
+          {% endif %}
+        </tbody>
+      </table>
+      {% endif %}
+
+      <!-- PER-VIDEO STATS -->
+      {% if r.video_stats %}
+      <div class="plate-gallery-title" style="margin-top:1.25rem;">PER-VIDEO STATS</div>
+      <table class="mini-table">
+        <thead>
+          <tr>
+            <th>Video</th><th>Frames</th>
+            <th>Smoke Frames</th><th>V-001 Matches</th><th>Plates</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for st in r.video_stats %}{% if not st.error %}
+          <tr>
+            <td style="color:var(--accent)">{{ st.video }}</td>
+            <td>{{ st.frames|default:"—" }}</td>
+            <td style="color:{% if st.smoking_frames %}var(--accent3){% else %}var(--text-dim){% endif %}">
+              {{ st.smoking_frames|default:"0" }}
+            </td>
+            <td style="color:{% if st.car_reid_matches %}var(--accent2){% else %}var(--text-dim){% endif %}">
+              {{ st.car_reid_matches|default:"0" }}
+            </td>
+            <td style="color:{% if st.plates_found %}var(--accent4){% else %}var(--text-dim){% endif %}">
+              {{ st.plates_found|default:"0" }}
+            </td>
+          </tr>
+          {% endif %}{% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+
+    </div><!-- /jc-body -->
+
+    <!-- Action buttons -->
+    <div class="jc-actions">
+      {% if job.status == 'completed' or job.status == 'processing' %}
+      <a href="/results/{{ job.id }}/"
+         class="btn btn-primary" style="font-size:.62rem;padding:.4rem .9rem;">
+        &#9654; VIEW RESULTS
+      </a>
+      {% endif %}
+      {% if job.output_video1 %}
+      <a href="/download/{{ job.id }}/1/" class="btn btn-success"
+         style="font-size:.62rem;padding:.4rem .9rem;">&#11015; VIDEO 1</a>
+      {% endif %}
+      {% if job.output_video2 %}
+      <a href="/download/{{ job.id }}/2/" class="btn btn-success"
+         style="font-size:.62rem;padding:.4rem .9rem;">&#11015; VIDEO 2</a>
+      {% endif %}
+      {% if job.output_video3 %}
+      <a href="/download/{{ job.id }}/3/" class="btn btn-success"
+         style="font-size:.62rem;padding:.4rem .9rem;">&#11015; VIDEO 3</a>
+      {% endif %}
+      {% if job.status == 'failed' %}
+      <span style="font-family:var(--mono);font-size:.62rem;
+                   color:var(--accent3);align-self:center;">
+        &#9888; {{ job.error_message|truncatechars:80 }}
+      </span>
+      {% endif %}
+    </div>
+
+  </div><!-- /job-card -->
+  {% endwith %}
+  {% endfor %}
+
+</div>
+{% else %}
+<div class="empty-state">
+  <div class="empty-icon">📷</div>
+  <div class="empty-title">NO ANALYSES YET</div>
+  <p style="font-family:var(--mono);font-size:.7rem;color:var(--text-dim);margin:1rem 0 1.5rem;">
+    Upload your first surveillance videos to begin.
+  </p>
+  <a href="/predict/" class="btn btn-primary">START ANALYSIS</a>
+</div>
+{% endif %}
+
+<!-- Lightbox -->
+<div class="lightbox" id="lightbox" onclick="closeLightbox()">
+  <button class="lightbox-close" onclick="closeLightbox()">&#10005;</button>
+  <img id="lbImg" src="" alt="plate">
+  <div class="lightbox-label" id="lbLabel"></div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+function toggleJob(id){
+  var body=document.getElementById('body-'+id);
+  var exp=document.getElementById('exp-'+id);
+  body.classList.toggle('open');
+  exp.classList.toggle('open');
+}
+function openLightbox(plateIdx, jobId, label, b64){
+  var img=document.getElementById('lbImg');
+  if(b64&&b64.length>10){
+    img.src='data:image/jpeg;base64,'+b64;
+  } else {
+    img.src='/plate/'+jobId+'/'+plateIdx+'/';
+  }
+  document.getElementById('lbLabel').textContent=label;
+  document.getElementById('lightbox').classList.add('open');
+  if(event) event.stopPropagation();
+}
+function closeLightbox(){
+  document.getElementById('lightbox').classList.remove('open');
+  document.getElementById('lbImg').src='';
+}
+document.addEventListener('keydown',function(e){ if(e.key==='Escape') closeLightbox(); });
+
+document.addEventListener('DOMContentLoaded',function(){
+  var cards=document.querySelectorAll('.job-card.s-completed');
+  if(cards.length>0){
+    var firstId=cards[0].id.replace('job-','');
+    toggleJob(parseInt(firstId));
+  }
+});
+{% endblock %}

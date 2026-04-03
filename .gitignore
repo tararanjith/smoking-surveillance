@@ -1,0 +1,28 @@
+# media & outputs
+surveillance_app/media/
+output/
+
+# models
+*.h5
+*.pt
+
+# videos
+*.mp4
+
+# datasets
+Training/
+Validation/
+Testing/
+working/
+db.sqlite3
+
+# python cache
+__pycache__/
+*.pyc
+
+# notebook checkpoints
+.ipynb_checkpoints/
+
+# environment
+.env
+venv/

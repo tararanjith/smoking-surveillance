@@ -1,0 +1,9 @@
+# Smoking Person CCTV Tracker - Requirements
+# Install with: pip install -r requirements.txt
+
+ultralytics>=8.0.0          # YOLOv8 person + vehicle + plate detection
+deep-sort-realtime>=1.3.2   # DeepSORT Re-ID tracker
+easyocr>=1.7.0              # License plate OCR
+tensorflow>=2.10.0          # CNN smoke detection model (best_model.h5)
+opencv-python>=4.8.0        # Video I/O + drawing
+numpy>=1.23.0

@@ -1,0 +1,585 @@
+{% extends 'core/base.html' %}
+{% block title %}Analyze Videos — SurveillanceAI{% endblock %}
+
+{% block extra_head %}
+<style>
+/* ── Layout ───────────────────────────────────────────── */
+.upload-layout {
+  display: grid;
+  grid-template-columns: 1fr 380px;
+  gap: 2rem;
+  align-items: start;
+  margin-top: 2rem;
+}
+
+/* ── Step pipeline diagram ───────────────────────────── */
+.step-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin-bottom: 2rem;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  overflow: hidden;
+}
+.step-row {
+  display: flex;
+  align-items: stretch;
+  border-bottom: 1px solid var(--border);
+  transition: background .2s;
+}
+.step-row:last-child { border-bottom: none; }
+.step-num {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 54px;
+  font-family: var(--display);
+  font-size: 1.5rem;
+  font-weight: 900;
+  color: rgba(255,255,255,.08);
+  border-right: 1px solid var(--border);
+  background: rgba(0,0,0,.25);
+}
+.step-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 54px;
+  font-size: 1.4rem;
+  border-right: 1px solid var(--border);
+}
+.step-content {
+  flex: 1;
+  padding: .85rem 1.1rem;
+}
+.step-label {
+  font-family: var(--display);
+  font-size: .68rem;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin-bottom: .3rem;
+}
+.step-desc {
+  font-family: var(--mono);
+  font-size: .62rem;
+  color: var(--text-dim);
+  line-height: 1.6;
+  letter-spacing: .5px;
+}
+.step-badge {
+  display: flex;
+  align-items: center;
+  padding: 0 1rem;
+  font-family: var(--mono);
+  font-size: .58rem;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+.step-row.s1 .step-label { color: #00c8ff; }
+.step-row.s2 .step-label { color: #00ff88; }
+.step-row.s3 .step-label { color: #ffbb00; }
+.step-row.s4 .step-label { color: #ff6464; }
+.step-row.s1 .step-num { color: rgba(0,200,255,.18); }
+.step-row.s2 .step-num { color: rgba(0,255,136,.18); }
+.step-row.s3 .step-num { color: rgba(255,187,0,.18); }
+.step-row.s4 .step-num { color: rgba(255,100,100,.18); }
+
+/* requires prev step → arrow connector */
+.step-connector {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: .2rem 0;
+  font-family: var(--mono);
+  font-size: .7rem;
+  color: var(--border-glow);
+  letter-spacing: 2px;
+  background: rgba(0,0,0,.15);
+  border-bottom: 1px solid var(--border);
+}
+
+/* ── Video slots ───────────────────────────────────────── */
+.video-slots { display: flex; flex-direction: column; gap: 1.4rem; }
+
+.video-slot {
+  border: 1px solid var(--border);
+  background: var(--panel);
+  position: relative;
+  overflow: hidden;
+  transition: border-color .2s;
+}
+.video-slot:hover { border-color: var(--border-glow); }
+
+.slot-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: .9rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+  background: rgba(0,0,0,.3);
+}
+.slot-num {
+  font-family: var(--display);
+  font-size: 1.4rem;
+  font-weight: 900;
+  color: rgba(0,200,255,.18);
+  width: 38px;
+}
+.slot-info { flex: 1; }
+.slot-title {
+  font-family: var(--display);
+  font-size: .75rem;
+  color: var(--text-bright);
+  letter-spacing: 2px;
+}
+.slot-desc {
+  font-family: var(--mono);
+  font-size: .6rem;
+  color: var(--text-dim);
+  letter-spacing: .5px;
+  margin-top: .2rem;
+}
+.slot-badge {
+  font-family: var(--mono);
+  font-size: .58rem;
+  letter-spacing: 2px;
+  padding: .18rem .6rem;
+  color: #fff;
+  text-transform: uppercase;
+}
+
+.drop-zone {
+  padding: 2rem 1rem;
+  text-align: center;
+  cursor: pointer;
+  transition: background .2s;
+}
+.drop-zone:hover, .drop-zone.dragover {
+  background: rgba(0,200,255,.03);
+}
+.drop-icon { font-size: 2rem; margin-bottom: .6rem; opacity: .5; }
+.drop-text {
+  font-family: var(--mono);
+  font-size: .7rem;
+  color: var(--text-dim);
+  letter-spacing: 1px;
+}
+.drop-text .click-text { color: var(--accent); cursor: pointer; }
+.file-input { display: none; }
+
+.file-selected {
+  display: none;
+  padding: .8rem 1.25rem;
+  border-top: 1px solid var(--border);
+  background: rgba(0,255,136,.03);
+  align-items: center;
+  gap: .75rem;
+}
+.file-selected.visible { display: flex; }
+.file-name {
+  font-family: var(--mono);
+  font-size: .72rem;
+  color: var(--accent2);
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.file-size { font-family: var(--mono); font-size: .62rem; color: var(--text-dim); }
+.remove-file {
+  background: none; border: none;
+  color: var(--accent3); cursor: pointer;
+  font-size: .85rem; padding: .2rem .4rem;
+}
+.video-preview {
+  display: none; width: 100%;
+  max-height: 150px; object-fit: cover;
+  border-top: 1px solid var(--border);
+}
+.video-preview.visible { display: block; }
+
+/* ── Sidebar ──────────────────────────────────────────── */
+.sidebar {
+  display: flex; flex-direction: column; gap: 1.4rem;
+  position: sticky; top: 80px;
+}
+.settings-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  padding: 1.2rem;
+}
+.settings-title {
+  font-family: var(--display);
+  font-size: .68rem;
+  color: var(--accent);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  margin-bottom: .9rem;
+  padding-bottom: .7rem;
+  border-bottom: 1px solid var(--border);
+}
+.settings-row { margin-bottom: .9rem; }
+.settings-label {
+  font-family: var(--mono);
+  font-size: .62rem;
+  color: var(--text-dim);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-bottom: .35rem;
+  display: block;
+}
+.model-upload {
+  border: 1px dashed var(--border);
+  padding: .65rem;
+  text-align: center;
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: .62rem;
+  color: var(--text-dim);
+  letter-spacing: 1px;
+  transition: all .2s;
+}
+.model-upload:hover { border-color: var(--accent); color: var(--accent); }
+.model-upload.loaded { border-color: var(--accent2); color: var(--accent2); border-style: solid; }
+
+.checklist { list-style: none; }
+.checklist li {
+  font-family: var(--mono);
+  font-size: .68rem;
+  color: var(--text-dim);
+  padding: .38rem 0;
+  border-bottom: 1px solid rgba(26,58,92,.3);
+  display: flex; align-items: center; gap: .55rem;
+}
+.checklist li.ok   { color: var(--accent2); }
+.checklist li.warn { color: var(--accent4); }
+
+.submit-btn {
+  width: 100%; padding: 1rem;
+  font-size: .82rem;
+  justify-content: center;
+  font-family: var(--display);
+  letter-spacing: 3px;
+}
+.submit-btn:disabled { opacity: .35; cursor: not-allowed; pointer-events: none; }
+
+.submitting-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(3,5,8,.92); z-index: 9998;
+  flex-direction: column; align-items: center;
+  justify-content: center; gap: 1.5rem;
+}
+.submitting-overlay.visible { display: flex; }
+.upload-spinner {
+  width: 56px; height: 56px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.upload-label { font-family: var(--display); font-size: .95rem; color: var(--accent); letter-spacing: 3px; }
+.upload-sublabel { font-family: var(--mono); font-size: .68rem; color: var(--text-dim); letter-spacing: 1px; }
+
+@media (max-width: 900px) {
+  .upload-layout { grid-template-columns: 1fr; }
+  .sidebar { position: static; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="section-header">
+  <h1>VIDEO ANALYSIS</h1>
+  <div class="sh-line"></div>
+  <span class="sh-tag">UPLOAD 2–3 VIDEOS · 4-STEP SEQUENTIAL PIPELINE</span>
+</div>
+
+<!-- Step-by-step pipeline diagram -->
+<div class="step-flow">
+
+  <div class="step-row s1">
+    <div class="step-num">1</div>
+    <div class="step-icon">🚬</div>
+    <div class="step-content">
+      <div class="step-label">DETECT SMOKER</div>
+      <div class="step-desc">
+        Every person in every frame is scanned by the smoking CNN.<br>
+        The first person classified as <em>smoking</em> is locked as <strong>P-001</strong> with a Re-ID embedding.
+      </div>
+    </div>
+    <div class="step-badge" style="color:#00c8ff;">STEP 1</div>
+  </div>
+
+  <div class="step-connector">↓ P-001 LOCKED → START STEP 2</div>
+
+  <div class="step-row s2">
+    <div class="step-num">2</div>
+    <div class="step-icon">🚶</div>
+    <div class="step-content">
+      <div class="step-label">TRACK P-001 (RE-ID)</div>
+      <div class="step-desc">
+        OSNet / ResNet50 Re-ID tracks P-001 across all frames and cameras.<br>
+        All other persons are ignored. Pipeline waits until P-001 is near a car.
+      </div>
+    </div>
+    <div class="step-badge" style="color:#00ff88;">STEP 2</div>
+  </div>
+
+  <div class="step-connector">↓ PERSON NEAR CAR → START STEP 3</div>
+
+  <div class="step-row s3">
+    <div class="step-num">3</div>
+    <div class="step-icon">🚗</div>
+    <div class="step-content">
+      <div class="step-label">LOCK TARGET CAR (V-001)</div>
+      <div class="step-desc">
+        The car P-001 approached is embedded using {{ TARGET_FRAMES|default:10 }} frames of appearance data.<br>
+        Embedding + colour histogram fusion finalise V-001.
+      </div>
+    </div>
+    <div class="step-badge" style="color:#ffbb00;">STEP 3</div>
+  </div>
+
+  <div class="step-connector">↓ V-001 LOCKED → START STEP 4</div>
+
+  <div class="step-row s4">
+    <div class="step-num">4</div>
+    <div class="step-icon">🔢</div>
+    <div class="step-content">
+      <div class="step-label">TRACK V-001 + LICENSE PLATE DETECTION</div>
+      <div class="step-desc">
+        Only V-001 is tracked across all remaining frames and cameras.<br>
+        License plate detection runs <strong>exclusively on V-001</strong>. No other vehicles are processed.
+      </div>
+    </div>
+    <div class="step-badge" style="color:#ff6464;">STEP 4</div>
+  </div>
+
+</div>
+
+{% if error %}
+<div class="alert alert-error">⚠ {{ error }}</div>
+{% endif %}
+
+<form method="POST" enctype="multipart/form-data" id="uploadForm">
+  {% csrf_token %}
+  <div class="upload-layout">
+
+    <!-- VIDEO SLOTS -->
+    <div class="video-slots">
+
+      {% for slot in "123" %}
+      {% with num=forloop.counter %}
+      <div class="video-slot" id="slot{{ num }}">
+        <div class="slot-header">
+          <div class="slot-num">0{{ num }}</div>
+          <div class="slot-info">
+            {% if num == 1 %}
+            <div class="slot-title">PRIMARY VIDEO</div>
+            <div class="slot-desc">
+              STEP 1: SMOKE DETECTION · STEP 2: P-001 TRACKING BEGINS
+            </div>
+            {% elif num == 2 %}
+            <div class="slot-title">SECONDARY VIDEO</div>
+            <div class="slot-desc">
+              CONTINUES FROM LAST ACTIVE STEP · CAR LOCK · PLATE DETECTION
+            </div>
+            {% else %}
+            <div class="slot-title">TERTIARY VIDEO</div>
+            <div class="slot-desc">
+              EXTENDED TRACKING · ADDITIONAL PLATE COLLECTION · OPTIONAL
+            </div>
+            {% endif %}
+          </div>
+          <div class="slot-badge"
+               style="background:{% if num < 3 %}var(--accent3){% else %}var(--border){% endif %}">
+            {% if num < 3 %}REQUIRED{% else %}OPTIONAL{% endif %}
+          </div>
+        </div>
+
+        <div class="drop-zone" id="drop{{ num }}"
+             onclick="document.getElementById('video{{ num }}').click()">
+          <div class="drop-icon">📹</div>
+          <div class="drop-text">
+            Drop video here or <span class="click-text">click to browse</span>
+          </div>
+          <div class="drop-text" style="font-size:.58rem;margin-top:.4rem;">
+            MP4 · AVI · MOV · MKV{% if num == 3 %} · OPTIONAL{% endif %}
+          </div>
+        </div>
+
+        <video class="video-preview" id="preview{{ num }}" muted></video>
+
+        <div class="file-selected" id="fileInfo{{ num }}">
+          <span>🎬</span>
+          <span class="file-name" id="fileName{{ num }}"></span>
+          <span class="file-size" id="fileSize{{ num }}"></span>
+          <button type="button" class="remove-file"
+                  onclick="clearFile('video{{ num }}', {{ num }})">✕</button>
+        </div>
+
+        <input type="file" name="video{{ num }}" id="video{{ num }}"
+               class="file-input" accept="video/*"
+               {% if num < 3 %}required{% endif %}
+               onchange="handleFileSelect(this, {{ num }})">
+      </div>
+      {% endwith %}
+      {% endfor %}
+
+    </div><!-- /video-slots -->
+
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+
+      <div class="settings-card">
+        <div class="settings-title">AI MODELS</div>
+        <div class="settings-row">
+          <label class="settings-label">Smoking Detection (.h5) — Step 1</label>
+          <div class="model-upload" id="smokeModelLabel"
+               onclick="document.getElementById('smoke_model').click()">
+            📂 Upload best_model.h5
+          </div>
+          <input type="file" name="smoke_model" id="smoke_model"
+                 class="file-input" accept=".h5,.keras"
+                 onchange="handleModelUpload(this,'smokeModelLabel','🔬 Smoke model loaded')">
+        </div>
+        <div class="settings-row">
+          <label class="settings-label">License Plate Detector (.pt) — Step 4</label>
+          <div class="model-upload" id="plateModelLabel"
+               onclick="document.getElementById('plate_model').click()">
+            📂 Upload license_plate_detector.pt
+          </div>
+          <input type="file" name="plate_model" id="plate_model"
+                 class="file-input" accept=".pt"
+                 onchange="handleModelUpload(this,'plateModelLabel','🔢 Plate model loaded')">
+        </div>
+        <div style="font-family:var(--mono);font-size:.6rem;color:var(--text-dim);line-height:1.7;margin-top:.5rem;">
+          Models are auto-detected from the project root if not uploaded here.
+        </div>
+      </div>
+
+      <div class="settings-card">
+        <div class="settings-title">PRE-FLIGHT CHECK</div>
+        <ul class="checklist" id="checklist">
+          <li id="chk1"><span>○</span> Video 1 uploaded</li>
+          <li id="chk2"><span>○</span> Video 2 uploaded</li>
+          <li id="chk3"><span>–</span> Video 3 (optional)</li>
+          <li id="chkSmoke"><span>–</span> Smoke model (optional)</li>
+          <li id="chkPlate"><span>–</span> Plate model (optional)</li>
+        </ul>
+      </div>
+
+      <!-- Step legend -->
+      <div class="settings-card" style="padding:.9rem 1rem;">
+        <div class="settings-title">EXECUTION ORDER</div>
+        <div style="display:flex;flex-direction:column;gap:.5rem;">
+          {% for step in "1234" %}
+          {% with n=forloop.counter %}
+          <div style="display:flex;align-items:center;gap:.6rem;">
+            <div style="width:6px;height:6px;border-radius:50%;
+              background:{% if n == 1 %}#00c8ff{% elif n == 2 %}#00ff88{% elif n == 3 %}#ffbb00{% else %}#ff6464{% endif %};
+              box-shadow:0 0 5px {% if n == 1 %}#00c8ff{% elif n == 2 %}#00ff88{% elif n == 3 %}#ffbb00{% else %}#ff6464{% endif %};
+              flex-shrink:0;"></div>
+            <div style="font-family:var(--mono);font-size:.6rem;color:var(--text-dim);">
+              Step {{ n }}
+              {% if n == 1 %}→ Scan &amp; lock smoker{% elif n == 2 %}→ Track person Re-ID
+              {% elif n == 3 %}→ Lock target car{% else %}→ Track car + plates{% endif %}
+            </div>
+          </div>
+          {% endwith %}
+          {% endfor %}
+        </div>
+        <div style="font-family:var(--mono);font-size:.58rem;color:var(--text-dim);
+                    margin-top:.75rem;padding-top:.75rem;border-top:1px solid var(--border);">
+          Each step only starts after the previous step completes.
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary submit-btn"
+              id="submitBtn" disabled>
+        ▶ &nbsp;LAUNCH 4-STEP PIPELINE
+      </button>
+
+      <div style="font-family:var(--mono);font-size:.62rem;color:var(--text-dim);
+                  text-align:center;line-height:1.7;">
+        Real-time annotated frames stream live to the results page<br>
+        as each step executes sequentially.
+      </div>
+    </div>
+
+  </div>
+</form>
+
+<div class="submitting-overlay" id="submittingOverlay">
+  <div class="upload-spinner"></div>
+  <div class="upload-label">UPLOADING</div>
+  <div class="upload-sublabel">Please wait…</div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+function fmt(b){
+  if(b<1048576) return (b/1024).toFixed(1)+' KB';
+  return (b/1048576).toFixed(1)+' MB';
+}
+function handleFileSelect(inp, num){
+  var f=inp.files[0]; if(!f) return;
+  document.getElementById('fileName'+num).textContent=f.name;
+  document.getElementById('fileSize'+num).textContent=fmt(f.size);
+  document.getElementById('fileInfo'+num).classList.add('visible');
+  var pv=document.getElementById('preview'+num);
+  pv.src=URL.createObjectURL(f); pv.classList.add('visible');
+  updateChecklist();
+}
+function clearFile(name, num){
+  document.getElementById(name).value='';
+  document.getElementById('fileInfo'+num).classList.remove('visible');
+  var pv=document.getElementById('preview'+num);
+  pv.classList.remove('visible'); pv.src='';
+  updateChecklist();
+}
+function handleModelUpload(inp, lid, txt){
+  if(!inp.files[0]) return;
+  var el=document.getElementById(lid);
+  el.textContent=txt; el.classList.add('loaded');
+  updateChecklist();
+}
+function updateChecklist(){
+  var v1=document.getElementById('video1').files[0];
+  var v2=document.getElementById('video2').files[0];
+  var v3=document.getElementById('video3').files[0];
+  var sm=document.getElementById('smoke_model').files[0];
+  var pm=document.getElementById('plate_model').files[0];
+  setChk('chk1',v1,'Video 1 ready','Video 1 required');
+  setChk('chk2',v2,'Video 2 ready','Video 2 required');
+  setChk('chk3',v3,'Video 3 ready','Video 3 (optional)',true);
+  setChk('chkSmoke',sm,'Smoke model loaded','Smoke model (optional)',true);
+  setChk('chkPlate',pm,'Plate model loaded','Plate model (optional)',true);
+  document.getElementById('submitBtn').disabled=!(v1&&v2);
+}
+function setChk(id,file,ok,fail,opt){
+  var el=document.getElementById(id);
+  if(file){ el.className='ok'; el.innerHTML='<span>✓</span> '+ok; }
+  else if(opt){ el.className='warn'; el.innerHTML='<span>–</span> '+fail; }
+  else{ el.className=''; el.innerHTML='<span>○</span> '+fail; }
+}
+[1,2,3].forEach(function(n){
+  var z=document.getElementById('drop'+n);
+  z.addEventListener('dragover',function(e){e.preventDefault();z.classList.add('dragover');});
+  z.addEventListener('dragleave',function(){z.classList.remove('dragover');});
+  z.addEventListener('drop',function(e){
+    e.preventDefault(); z.classList.remove('dragover');
+    var f=e.dataTransfer.files[0];
+    if(f&&f.type.startsWith('video/')){
+      var inp=document.getElementById('video'+n);
+      var dt=new DataTransfer(); dt.items.add(f);
+      inp.files=dt.files; handleFileSelect(inp,n);
+    }
+  });
+});
+document.getElementById('uploadForm').addEventListener('submit',function(){
+  document.getElementById('submittingOverlay').classList.add('visible');
+});
+{% endblock %}
